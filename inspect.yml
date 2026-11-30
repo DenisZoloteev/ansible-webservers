@@ -1,0 +1,10 @@
+---
+- name: Inspect variable precedence without changing servers
+  hosts: webservers
+  gather_facts: false
+  vars:
+    nginx_port: 9000
+  tasks:
+    - name: Show resolved nginx_port
+      ansible.builtin.debug:
+        var: nginx_port

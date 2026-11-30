@@ -1,0 +1,4 @@
+---
+root_dir: /var/www/shared-site
+nginx_port: 80
+app_name: "Общий сайт"

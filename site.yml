@@ -1,0 +1,87 @@
+---
+- name: Configure the shared website
+  hosts: webservers
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Create website directory
+      ansible.builtin.file:
+        path: "{{ root_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Render shared index page
+      ansible.builtin.template:
+        src: index.html.j2
+        dest: "{{ root_dir }}/index.html"
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Render shared nginx virtual host
+      ansible.builtin.template:
+        src: nginx-site.conf.j2
+        dest: /etc/nginx/sites-available/shared-site.conf
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Apply nginx configuration
+
+    - name: Disable the packaged default virtual host
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Apply nginx configuration
+
+    - name: Enable the shared virtual host
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/shared-site.conf
+        dest: /etc/nginx/sites-enabled/shared-site.conf
+        state: link
+        owner: root
+        group: root
+      notify: Apply nginx configuration
+
+    - name: Ensure nginx is running and enabled
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: Apply pending nginx configuration before HTTP checks
+      ansible.builtin.meta: flush_handlers
+
+    - name: Request this host's page
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ nginx_port }}/"
+        headers:
+          Host: "{{ server_name }}"
+        return_content: true
+        status_code: 200
+      register: site_response
+      changed_when: false
+      check_mode: false
+      when: not ansible_check_mode
+
+    - name: Verify the rendered host name in the response
+      ansible.builtin.assert:
+        that:
+          - >-
+            ('id="server-name">' ~ server_name ~ '</strong>') in site_response.content
+        success_msg: "Correct page for {{ server_name }} on port {{ nginx_port }}"
+      when: not ansible_check_mode
+
+  handlers:
+    - name: Validate nginx configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+      listen: Apply nginx configuration
+
+    - name: Reload nginx after successful validation
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+      listen: Apply nginx configuration

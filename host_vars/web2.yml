@@ -1,0 +1,5 @@
+---
+server_name: web2
+nginx_port: 8080
+# Если SSH-пользователи различаются, раскомментируйте и измените:
+# ansible_user: deploy_web2
